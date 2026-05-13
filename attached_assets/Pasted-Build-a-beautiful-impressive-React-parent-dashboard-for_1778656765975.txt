@@ -1,0 +1,52 @@
+Build a beautiful, impressive React parent dashboard for "Rafiq" — an AI-powered Arabic pronunciation learning companion toy for children. This app will be presented to judges at the Arab AI Olympiad 2026.
+Firebase config:
+
+apiKey: "AIzaSyA_bIfwhTgBRa8gdyz4lVcy0sdyU5BwrWs"
+databaseURL: "https://rafiq-2026-default-rtdb.firebaseio.com"
+projectId: "rafiq-2026"
+
+Design requirements:
+
+Stunning modern UI with Arabic calligraphy aesthetic
+Animated gradient background in warm gold and deep purple (Arabic royalty colors)
+Smooth animations on all cards and transitions
+Mobile-first, works perfectly on phone
+Arabic letters displayed large and beautifully styled
+Custom animated progress rings for each letter
+Rafiq robot character emoji 🤖 with a greeting message that changes based on time of day in Arabic and English
+
+AI Feature — Smart Insights (use Claude API or OpenAI API):
+Add an AI insights section that reads the child's session history from Firebase and generates:
+
+A personalized weekly performance summary ("Ahmed is improving on ع but still struggling with خ")
+A recommended focus letter for today based on lowest accuracy
+An encouraging message tailored to the child's progress trend
+Predicted mastery date for each letter based on improvement rate
+
+Use the Anthropic Claude API (model: claude-sonnet-4-20250514) to generate these insights. Call the API when the parent opens the app, pass the session history as context, and display the AI-generated insights in a beautiful card with a sparkle ✨ icon.
+5 screens with bottom navigation:
+
+Home — animated welcome, today's session status with live Firebase updates, streak counter with fire emoji 🔥, AI insight card, quick stats
+Progress — beautiful animated bar charts for each Arabic letter (ع ح خ غ ق ص), accuracy percentage, color coded green/yellow/red, trend arrows showing improvement or decline vs last week
+History — timeline of all past sessions, each card shows date, score out of 3, which letters were practiced, expandable to show details, filter by week/month
+AI Coach — dedicated screen where parent can ask questions about their child's progress in natural language. Example: "Is Ahmed ready to move to new letters?" or "What should we focus on this week?" The app sends the question + full session history to Claude API and streams the response back with a typing animation
+Settings — child's name, daily practice time picker (saves to Firebase /settings/schedule), notification preview showing what Rafiq will say when calling the child, toggle for Arabic/English interface language
+
+Firebase data structure to read:
+
+/session/current — live session data
+/session/score — current score
+/session/results/0,1,2 — individual letter results
+/history/YYYY-MM-DD — past sessions
+/settings/childName — child name
+/settings/schedule — practice time
+
+Technical requirements:
+
+React with hooks
+Firebase Realtime Database SDK for live updates
+Recharts for beautiful animated charts
+Framer Motion for smooth animations
+Claude API for AI features (use fetch to call https://api.anthropic.com/v1/messages)
+Responsive CSS with Arabic font (Noto Sans Arabic from Google Fonts)
+PWA manifest so parents can install it on their phone home screen

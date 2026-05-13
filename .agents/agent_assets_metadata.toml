@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "M0KdVGv5M2LfOB0MhCfab"
+uri = "file://artifacts/mobile/assets/images/icon.png"
+type = "image"
+title = "rafiq app icon"
