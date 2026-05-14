@@ -49,25 +49,27 @@ export default function SettingsScreen() {
     if (settings.language) setLang(settings.language);
   }, [settings.childName, settings.schedule, settings.language]);
 
-  // Auto-save schedule to /settings/schedule whenever the parent changes it.
+  // Auto-save schedule to /settings/schedule when the parent changes it.
+  // Debounced so rapid taps on hour/minute chips coalesce into one write.
   useEffect(() => {
     if (!scheduleHydratedRef.current) return;
     const value = formatTime(hour, minute);
     if (value === settings.schedule) return;
     let cancelled = false;
-    (async () => {
+    const t = setTimeout(async () => {
       try {
         await writeAt("settings/schedule", value);
         console.log("[settings] /settings/schedule →", value);
         if (cancelled) return;
         setScheduleTick(true);
-        setTimeout(() => setScheduleTick(false), 1500);
+        setTimeout(() => setScheduleTick(false), 1200);
       } catch (e) {
         console.error("[settings] schedule write failed", e);
       }
-    })();
+    }, 350);
     return () => {
       cancelled = true;
+      clearTimeout(t);
     };
   }, [hour, minute, settings.schedule]);
 
