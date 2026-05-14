@@ -198,10 +198,11 @@ export default function History() {
                 size={28}
                 color="rgba(255,248,231,0.45)"
               />
-              <Text style={styles.emptyTitle}>No sessions yet</Text>
+              <Text style={styles.emptyTitle}>
+                No sessions recorded yet
+              </Text>
               <Text style={styles.emptyText}>
-                Past sessions will appear here once Rafiq starts practicing with
-                your child.
+                Complete a session to see history here.
               </Text>
             </View>
           </GlassCard>

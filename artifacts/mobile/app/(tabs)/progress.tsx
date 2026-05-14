@@ -11,11 +11,20 @@ import Animated, { FadeInUp, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AnimatedRing } from "@/components/AnimatedRing";
+import { ConnectionDot } from "@/components/ConnectionDot";
 import { GradientBackground } from "@/components/GradientBackground";
 import { GlassCard } from "@/components/GlassCard";
 import { SectionLabel } from "@/components/Section";
-import { letterStats, useHistory } from "@/hooks/useRafiqData";
-import { ARABIC_LETTERS, LETTER_NAMES } from "@/lib/types";
+import {
+  letterStats,
+  useCurrentSession,
+  useHistory,
+} from "@/hooks/useRafiqData";
+import {
+  ARABIC_LETTERS,
+  LETTER_NAMES,
+  toArabicLetter,
+} from "@/lib/types";
 
 function colorFor(acc: number): string {
   if (acc >= 0.8) return "#5BD4A0";
@@ -26,7 +35,11 @@ function colorFor(acc: number): string {
 export default function Progress() {
   const insets = useSafeAreaInsets();
   const history = useHistory();
-  const stats = useMemo(() => letterStats(history), [history]);
+  const { results: liveResults } = useCurrentSession();
+  const stats = useMemo(
+    () => letterStats(history, liveResults),
+    [history, liveResults],
+  );
 
   const topPad =
     Platform.OS === "web" ? Math.max(insets.top, 67) + 8 : insets.top + 8;
@@ -49,8 +62,13 @@ export default function Progress() {
         showsVerticalScrollIndicator={false}
       >
         <Animated.View entering={FadeInDown.duration(600)}>
-          <Text style={styles.titleAr}>التقدم</Text>
-          <Text style={styles.titleEn}>Progress</Text>
+          <View style={styles.titleRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.titleAr}>التقدم</Text>
+              <Text style={styles.titleEn}>Progress</Text>
+            </View>
+            <ConnectionDot withLabel />
+          </View>
         </Animated.View>
 
         <Animated.View entering={FadeInUp.delay(100).duration(700)}>
@@ -68,11 +86,67 @@ export default function Progress() {
                   {Math.round((isFinite(overall) ? overall : 0) * 100)}
                   <Text style={styles.overallUnit}>%</Text>
                 </Text>
-                <Text style={styles.overallHint}>Across last 7 sessions</Text>
+                <Text style={styles.overallHint}>
+                  {history.length > 0
+                    ? "Across last 7 sessions"
+                    : "Live from current session"}
+                </Text>
               </View>
             </View>
           </GlassCard>
         </Animated.View>
+
+        {liveResults.length > 0 ? (
+          <Animated.View entering={FadeInUp.delay(150).duration(700)}>
+            <SectionLabel ar="نتائج الجلسة الحالية" en="Current session results" />
+            <GlassCard>
+              <View style={{ gap: 10 }}>
+                {liveResults.map((r, i) => {
+                  const arabic = toArabicLetter(r.letter);
+                  return (
+                    <View key={`${r.letter}-${i}`} style={styles.liveRow}>
+                      <View style={styles.liveLetterCircle}>
+                        <Text style={styles.liveLetterText}>{arabic}</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.liveLetterName}>
+                          {String(r.letter).toUpperCase()}
+                        </Text>
+                        <Text style={styles.liveLetterSub}>
+                          Attempt {i + 1}
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.resultPill,
+                          {
+                            backgroundColor: r.correct
+                              ? "rgba(91,212,160,0.18)"
+                              : "rgba(255,107,107,0.18)",
+                          },
+                        ]}
+                      >
+                        <Feather
+                          name={r.correct ? "check-circle" : "x-circle"}
+                          size={14}
+                          color={r.correct ? "#5BD4A0" : "#FF6B6B"}
+                        />
+                        <Text
+                          style={[
+                            styles.resultPillText,
+                            { color: r.correct ? "#5BD4A0" : "#FF6B6B" },
+                          ]}
+                        >
+                          {r.correct ? "Correct" : "Wrong"}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </GlassCard>
+          </Animated.View>
+        ) : null}
 
         <SectionLabel ar="الحروف" en="Letter mastery" />
 
@@ -163,7 +237,7 @@ export default function Progress() {
                     <View style={styles.metaRow}>
                       <Text style={[styles.pct, { color }]}>{pct}%</Text>
                       <Text style={styles.attempts}>
-                        {s.attempts} attempts · last 7 days
+                        {s.attempts} {s.attempts === 1 ? "attempt" : "attempts"}
                       </Text>
                     </View>
                   </View>
@@ -178,6 +252,7 @@ export default function Progress() {
 }
 
 const styles = StyleSheet.create({
+  titleRow: { flexDirection: "row", alignItems: "flex-end" },
   titleAr: {
     fontFamily: "Amiri_700Bold",
     color: "#F5C45E",
@@ -218,6 +293,45 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
   },
+  liveRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  liveLetterCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "rgba(245,196,94,0.16)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  liveLetterText: {
+    fontFamily: "NotoSansArabic_700Bold",
+    color: "#FFF8E7",
+    fontSize: 24,
+  },
+  liveLetterName: {
+    fontFamily: "Inter_700Bold",
+    color: "#FFF8E7",
+    fontSize: 14,
+    letterSpacing: 1,
+  },
+  liveLetterSub: {
+    fontFamily: "Inter_500Medium",
+    color: "rgba(255,248,231,0.55)",
+    fontSize: 12,
+    marginTop: 2,
+  },
+  resultPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  resultPillText: { fontFamily: "Inter_700Bold", fontSize: 12 },
   letterRow: { flexDirection: "row", alignItems: "center" },
   nameRow: {
     flexDirection: "row",

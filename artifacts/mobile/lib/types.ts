@@ -10,22 +10,53 @@ export const LETTER_NAMES: Record<ArabicLetter, string> = {
   "ص": "Ṣaad",
 };
 
-export interface LetterResult {
-  letter: ArabicLetter | string;
-  correct: boolean;
-  accuracy?: number;
+// Maps English transliteration keys (used by the toy device) -> Arabic letter.
+export const ENGLISH_TO_ARABIC: Record<string, ArabicLetter> = {
+  ayn: "ع",
+  ha: "ح",
+  kha: "خ",
+  ghayn: "غ",
+  qaf: "ق",
+  sad: "ص",
+};
+
+export function toArabicLetter(input: string | undefined | null): string {
+  if (!input) return "";
+  const key = input.trim();
+  if (key.length === 1) return key; // already Arabic
+  const lower = key.toLowerCase();
+  return ENGLISH_TO_ARABIC[lower] ?? key;
 }
 
+export type SessionStatus =
+  | "idle"
+  | "listening"
+  | "active"
+  | "completed"
+  | string;
+export type SessionResultStatus = "pending" | "correct" | "wrong" | string;
+
 export interface CurrentSession {
-  status?: "idle" | "active" | "completed";
-  startedAt?: number;
   letter?: string;
+  status?: SessionStatus;
+  result?: SessionResultStatus;
+}
+
+export interface SessionResult {
+  letter: string;
+  correct: boolean;
+}
+
+export interface SessionSummary {
+  complete?: boolean;
+  score?: number;
+  total?: number;
 }
 
 export interface SessionRecord {
   date: string;
   score: number;
-  results: LetterResult[];
+  results: SessionResult[];
   duration?: number;
   letters?: string[];
 }

@@ -1,8 +1,8 @@
 import { Feather } from "@expo/vector-icons";
 import React, { useMemo } from "react";
 import {
+  ActivityIndicator,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,12 +15,12 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 
+import { ConnectionDot } from "@/components/ConnectionDot";
 import { GradientBackground } from "@/components/GradientBackground";
 import { GlassCard } from "@/components/GlassCard";
 import { RafiqAvatar } from "@/components/RafiqAvatar";
 import { SectionLabel } from "@/components/Section";
 import { fetchInsights } from "@/lib/api";
-import { getGreeting } from "@/lib/greeting";
 import {
   computeStreak,
   letterStats,
@@ -28,33 +28,91 @@ import {
   useHistory,
   useSettings,
 } from "@/hooks/useRafiqData";
-import { ARABIC_LETTERS, LETTER_NAMES } from "@/lib/types";
+import {
+  ARABIC_LETTERS,
+  LETTER_NAMES,
+  toArabicLetter,
+  type SessionResult,
+} from "@/lib/types";
+
+function ResultIcon({ status }: { status: string | undefined }) {
+  if (status === "correct")
+    return <Feather name="check-circle" size={18} color="#5BD4A0" />;
+  if (status === "wrong")
+    return <Feather name="x-circle" size={18} color="#FF6B6B" />;
+  if (status === "pending")
+    return <ActivityIndicator size="small" color="#F5C45E" />;
+  return <Feather name="circle" size={18} color="rgba(255,248,231,0.4)" />;
+}
+
+function SlotIcon({
+  result,
+  filled,
+}: {
+  result: SessionResult | undefined;
+  filled: boolean;
+}) {
+  if (result?.letter) {
+    return (
+      <View style={{ alignItems: "center", gap: 6 }}>
+        <Text style={styles.scoreLetter}>{toArabicLetter(result.letter)}</Text>
+        <Feather
+          name={result.correct ? "check" : "x"}
+          size={14}
+          color={result.correct ? "#5BD4A0" : "#FF6B6B"}
+        />
+      </View>
+    );
+  }
+  if (filled) {
+    return <Feather name="check" size={20} color="#F5C45E" />;
+  }
+  return <Feather name="circle" size={20} color="rgba(255,248,231,0.4)" />;
+}
 
 export default function Home() {
   const insets = useSafeAreaInsets();
   const settings = useSettings();
   const history = useHistory();
-  const { session, score, results } = useCurrentSession();
-  const greeting = getGreeting(settings.childName);
+  const { session, score, results, summary, calling } = useCurrentSession();
   const streak = computeStreak(history);
-  const stats = useMemo(() => letterStats(history), [history]);
+  const stats = useMemo(
+    () => letterStats(history, results),
+    [history, results],
+  );
 
   const totalSessions = history.length;
   const avgScore = useMemo(() => {
-    if (history.length === 0) return 0;
+    if (history.length === 0) return summary?.score ?? 0;
     return (
       history.reduce((s, h) => s + (h.score ?? 0), 0) / history.length
     );
-  }, [history]);
+  }, [history, summary?.score]);
+
+  const childName = settings.childName ?? "your child";
+  const currentLetter = toArabicLetter(session?.letter);
+  const currentStatus = session?.status ?? "idle";
+  const currentResult = session?.result ?? "pending";
+  const liveScore = score ?? summary?.score ?? 0;
+  const totalSlots = summary?.total ?? 3;
 
   const insightsQuery = useQuery({
-    queryKey: ["insights", settings.childName, history.length],
+    queryKey: ["insights", childName, history.length, results.length],
     queryFn: () =>
       fetchInsights({
         childName: settings.childName,
-        history: history.slice(0, 14),
+        history:
+          history.length > 0
+            ? history.slice(0, 14)
+            : [
+                {
+                  date: new Date().toISOString().slice(0, 10),
+                  score: liveScore,
+                  results,
+                },
+              ],
       }),
-    enabled: history.length > 0,
+    enabled: history.length > 0 || results.length > 0,
     staleTime: 1000 * 60 * 10,
   });
 
@@ -76,18 +134,130 @@ export default function Home() {
       >
         <Animated.View entering={FadeInDown.duration(600)} style={styles.hero}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.greetingAr}>{greeting.ar}</Text>
-            <Text style={styles.greetingEn}>{greeting.en}</Text>
-            <Text style={styles.subtitle}>
-              {settings.childName
-                ? `Here's how ${settings.childName} is doing today`
-                : "Welcome to Rafiq"}
-            </Text>
+            <View style={styles.heroTopRow}>
+              <Text style={styles.greetingEn}>Hello, Parent</Text>
+              <ConnectionDot withLabel />
+            </View>
+            <Text style={styles.greetingAr}>{childName}'s Progress</Text>
+            {settings.schedule ? (
+              <Text style={styles.subtitle}>
+                Daily practice at {settings.schedule}
+              </Text>
+            ) : null}
           </View>
-          <RafiqAvatar size={72} />
+          <RafiqAvatar size={64} />
         </Animated.View>
 
-        <Animated.View entering={FadeInUp.delay(100).duration(700)}>
+        <Animated.View entering={FadeInUp.delay(80).duration(700)}>
+          <GlassCard>
+            <View style={styles.sessionHeader}>
+              <View style={{ flex: 1 }}>
+                <SectionLabel ar="جلسة الآن" en="Live session" />
+                <Text style={styles.sessionStatus}>
+                  {currentStatus === "listening"
+                    ? "Rafiq is listening…"
+                    : currentStatus === "active"
+                      ? "Live now with Rafiq"
+                      : currentStatus === "completed"
+                        ? "Session complete"
+                        : "Waiting to start"}
+                </Text>
+                {calling ? (
+                  <Text style={styles.callingTag}>Calling: {calling}</Text>
+                ) : null}
+              </View>
+              <View
+                style={[
+                  styles.dot,
+                  {
+                    backgroundColor:
+                      currentStatus === "listening" ||
+                      currentStatus === "active"
+                        ? "#5BD4A0"
+                        : currentStatus === "completed"
+                          ? "#F5C45E"
+                          : "rgba(255,248,231,0.25)",
+                  },
+                ]}
+              />
+            </View>
+
+            {currentLetter ? (
+              <View style={styles.currentLetterBox}>
+                <View style={styles.currentLetterCircle}>
+                  <Text style={styles.currentLetterText}>{currentLetter}</Text>
+                </View>
+                <View style={{ flex: 1, marginLeft: 16 }}>
+                  <Text style={styles.currentLetterLabel}>Current letter</Text>
+                  <View style={styles.resultRow}>
+                    <ResultIcon status={currentResult} />
+                    <Text
+                      style={[
+                        styles.resultText,
+                        {
+                          color:
+                            currentResult === "correct"
+                              ? "#5BD4A0"
+                              : currentResult === "wrong"
+                                ? "#FF6B6B"
+                                : "#F5C45E",
+                        },
+                      ]}
+                    >
+                      {currentResult}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            ) : null}
+
+            <View style={styles.scoreRow}>
+              {Array.from({ length: totalSlots }).map((_, i) => {
+                const r = results[i];
+                const filled = i < liveScore;
+                return (
+                  <View
+                    key={i}
+                    style={[
+                      styles.scoreSlot,
+                      {
+                        backgroundColor:
+                          r?.correct === false
+                            ? "rgba(255,107,107,0.18)"
+                            : filled || r?.correct
+                              ? "rgba(245,196,94,0.22)"
+                              : "rgba(255,248,231,0.06)",
+                        borderColor:
+                          r?.correct === false
+                            ? "#FF6B6B"
+                            : filled || r?.correct
+                              ? "#F5C45E"
+                              : "rgba(255,248,231,0.18)",
+                      },
+                    ]}
+                  >
+                    <SlotIcon result={r} filled={filled} />
+                  </View>
+                );
+              })}
+            </View>
+
+            <View style={styles.scoreLabelRow}>
+              <Text style={styles.cardSub}>Live score</Text>
+              <Text style={styles.scoreText}>
+                {liveScore}
+                <Text style={styles.scoreOf}> / {totalSlots}</Text>
+              </Text>
+            </View>
+            {summary?.complete ? (
+              <Text style={styles.completeTag}>
+                Session complete · {summary.score}/{summary.total}
+              </Text>
+            ) : null}
+          </GlassCard>
+        </Animated.View>
+
+        <Animated.View entering={FadeInUp.delay(160).duration(700)}>
           <GlassCard>
             <View style={styles.row}>
               <View style={styles.streakIcon}>
@@ -105,83 +275,7 @@ export default function Home() {
           </GlassCard>
         </Animated.View>
 
-        <Animated.View entering={FadeInUp.delay(200).duration(700)}>
-          <GlassCard>
-            <View style={styles.sessionHeader}>
-              <View style={{ flex: 1 }}>
-                <SectionLabel ar="جلسة اليوم" en="Today's session" />
-                <Text style={styles.sessionStatus}>
-                  {session?.status === "active"
-                    ? "Live now with Rafiq"
-                    : session?.status === "completed"
-                      ? "Completed"
-                      : "Waiting to start"}
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.dot,
-                  {
-                    backgroundColor:
-                      session?.status === "active"
-                        ? "#5BD4A0"
-                        : session?.status === "completed"
-                          ? "#F5C45E"
-                          : "rgba(255,248,231,0.25)",
-                  },
-                ]}
-              />
-            </View>
-
-            <View style={styles.scoreRow}>
-              {[0, 1, 2].map((i) => {
-                const r = results[i];
-                const filled = score != null && i < score;
-                const correct = r?.correct;
-                return (
-                  <View
-                    key={i}
-                    style={[
-                      styles.scoreSlot,
-                      {
-                        backgroundColor: filled
-                          ? correct === false
-                            ? "rgba(255,107,107,0.18)"
-                            : "rgba(245,196,94,0.22)"
-                          : "rgba(255,248,231,0.06)",
-                        borderColor: filled
-                          ? correct === false
-                            ? "#FF6B6B"
-                            : "#F5C45E"
-                          : "rgba(255,248,231,0.18)",
-                      },
-                    ]}
-                  >
-                    {r?.letter ? (
-                      <Text style={styles.scoreLetter}>{String(r.letter)}</Text>
-                    ) : (
-                      <Feather
-                        name="circle"
-                        size={20}
-                        color="rgba(255,248,231,0.4)"
-                      />
-                    )}
-                  </View>
-                );
-              })}
-            </View>
-
-            <View style={styles.scoreLabelRow}>
-              <Text style={styles.cardSub}>Live score</Text>
-              <Text style={styles.scoreText}>
-                {score ?? 0}
-                <Text style={styles.scoreOf}> / 3</Text>
-              </Text>
-            </View>
-          </GlassCard>
-        </Animated.View>
-
-        <Animated.View entering={FadeInUp.delay(300).duration(700)}>
+        <Animated.View entering={FadeInUp.delay(240).duration(700)}>
           <GlassCard>
             <View style={styles.row}>
               <View style={styles.sparkle}>
@@ -225,26 +319,26 @@ export default function Home() {
               </View>
             ) : (
               <Text style={styles.insightLoading}>
-                Insights will appear after the first session.
+                Insights will appear once a session is in progress.
               </Text>
             )}
           </GlassCard>
         </Animated.View>
 
-        <Animated.View entering={FadeInUp.delay(400).duration(700)}>
+        <Animated.View entering={FadeInUp.delay(320).duration(700)}>
           <SectionLabel ar="إحصائيات سريعة" en="Quick stats" />
           <View style={styles.statsGrid}>
-            <Pressable style={styles.statTile}>
+            <View style={styles.statTile}>
               <Feather name="layers" size={18} color="#F5C45E" />
               <Text style={styles.statValue}>{totalSessions}</Text>
               <Text style={styles.statLabel}>Sessions</Text>
-            </Pressable>
-            <Pressable style={styles.statTile}>
+            </View>
+            <View style={styles.statTile}>
               <Feather name="award" size={18} color="#F5C45E" />
               <Text style={styles.statValue}>{avgScore.toFixed(1)}</Text>
               <Text style={styles.statLabel}>Avg score</Text>
-            </Pressable>
-            <Pressable style={styles.statTile}>
+            </View>
+            <View style={styles.statTile}>
               <Feather name="trending-up" size={18} color="#F5C45E" />
               <Text style={styles.statValue}>
                 {Math.round(
@@ -258,11 +352,11 @@ export default function Home() {
                 %
               </Text>
               <Text style={styles.statLabel}>Accuracy</Text>
-            </Pressable>
+            </View>
           </View>
         </Animated.View>
 
-        <Animated.View entering={FadeInUp.delay(500).duration(700)}>
+        <Animated.View entering={FadeInUp.delay(400).duration(700)}>
           <SectionLabel ar="الحروف العربية" en="Letters being learned" />
           <View style={styles.letterStrip}>
             {ARABIC_LETTERS.map((l) => (
@@ -285,23 +379,29 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 8,
   },
+  heroTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   greetingAr: {
     fontFamily: "Amiri_700Bold",
     color: "#F5C45E",
-    fontSize: 32,
-    lineHeight: 40,
+    fontSize: 28,
+    lineHeight: 36,
+    marginTop: 6,
   },
   greetingEn: {
     fontFamily: "Inter_600SemiBold",
     color: "#FFF8E7",
-    fontSize: 18,
-    marginTop: 2,
+    fontSize: 14,
+    letterSpacing: 0.5,
   },
   subtitle: {
-    fontFamily: "Inter_400Regular",
-    color: "rgba(255,248,231,0.6)",
+    fontFamily: "Inter_500Medium",
+    color: "rgba(255,248,231,0.7)",
     fontSize: 13,
-    marginTop: 6,
+    marginTop: 4,
   },
   row: { flexDirection: "row", alignItems: "center", gap: 14 },
   cardTitleAr: {
@@ -344,7 +444,56 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginTop: 2,
   },
+  callingTag: {
+    fontFamily: "Inter_500Medium",
+    color: "rgba(245,196,94,0.85)",
+    fontSize: 11,
+    marginTop: 4,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+  },
   dot: { width: 12, height: 12, borderRadius: 6 },
+  currentLetterBox: {
+    marginTop: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 14,
+    backgroundColor: "rgba(245,196,94,0.10)",
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "rgba(245,196,94,0.28)",
+  },
+  currentLetterCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "#F5C45E",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  currentLetterText: {
+    fontFamily: "NotoSansArabic_700Bold",
+    color: "#1A0B2E",
+    fontSize: 36,
+  },
+  currentLetterLabel: {
+    fontFamily: "Inter_500Medium",
+    color: "rgba(255,248,231,0.55)",
+    fontSize: 11,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+  },
+  resultRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 6,
+  },
+  resultText: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 16,
+    textTransform: "capitalize",
+  },
   scoreRow: { flexDirection: "row", gap: 10, marginTop: 18 },
   scoreSlot: {
     flex: 1,
@@ -357,7 +506,7 @@ const styles = StyleSheet.create({
   scoreLetter: {
     fontFamily: "NotoSansArabic_700Bold",
     color: "#FFF8E7",
-    fontSize: 36,
+    fontSize: 32,
   },
   scoreLabelRow: {
     flexDirection: "row",
@@ -374,6 +523,12 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_500Medium",
     color: "rgba(255,248,231,0.55)",
     fontSize: 14,
+  },
+  completeTag: {
+    fontFamily: "Inter_600SemiBold",
+    color: "#5BD4A0",
+    fontSize: 13,
+    marginTop: 10,
   },
   sparkle: {
     width: 40,

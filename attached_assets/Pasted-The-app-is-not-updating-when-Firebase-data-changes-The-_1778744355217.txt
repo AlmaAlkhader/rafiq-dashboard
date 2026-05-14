@@ -1,0 +1,83 @@
+The app is not updating when Firebase data changes. The problem is the Firebase data structure does not match what the app expects. Here is the exact current Firebase data structure — update all Firebase listeners and data reading logic to match this exactly:
+json{
+  "session": {
+    "calling": "correct",
+    "current": {
+      "letter": "ع",
+      "result": "pending",
+      "status": "listening"
+    },
+    "results": [
+      { "correct": true, "letter": "ayn" },
+      { "correct": true, "letter": "qaf" },
+      { "correct": true, "letter": "ha" }
+    ],
+    "score": 2,
+    "summary": {
+      "complete": true,
+      "score": 2,
+      "total": 3
+    }
+  },
+  "settings": {
+    "childName": "Mohammed",
+    "language": "ar",
+    "schedule": "07:00"
+  }
+}
+Fix every Firebase listener in the app to use these exact paths:
+Live session data:
+
+Current letter → /session/current/letter
+Current status → /session/current/status
+Current result → /session/current/result
+Current score → /session/score
+Session results array → /session/results (array of objects with letter and correct fields)
+Session complete → /session/summary/complete
+Session final score → /session/summary/score
+Session total → /session/summary/total
+Calling state → /session/calling
+
+Settings:
+
+Child name → /settings/childName
+Schedule time → /settings/schedule
+Language → /settings/language
+
+Important notes about the data:
+
+session/results is an array (index 0, 1, 2) not a map — read it as an array
+session/current/letter contains the Arabic letter directly as a string (e.g. "ع") not the English key
+session/calling contains a string value not a boolean
+There is NO /history path yet — if the app tries to read history show empty state gracefully instead of crashing
+Child name is "Mohammed" — but the greeting should say "Hello, Parent" not "Hello, Mohammed" — Mohammed is the child not the parent
+
+Fix the Home screen to show:
+
+Live current letter from /session/current/letter
+Live status from /session/current/status
+Live result from /session/current/result — show green checkmark if "correct", red X if "wrong", spinner if "pending"
+Score from /session/score
+Child name from /settings/childName displayed as "Mohammed's Progress" not as a greeting to the parent
+Schedule from /settings/schedule displayed as "Daily practice at 07:00"
+
+Fix the Progress screen to show:
+
+Read /session/results array
+For each result object show the letter and whether correct was true or false
+Letters are: ayn=ع, ha=ح, kha=خ, ghayn=غ, qaf=ق, sad=ص
+Map the English letter key back to Arabic for display
+
+Fix the History screen to:
+
+Try to read /history path
+If it returns null or empty — show a friendly empty state: "No sessions recorded yet. Complete a session to see history here."
+Do not crash or show an error
+
+Add a live connection indicator:
+
+Small green dot in the top corner when Firebase is connected
+Small red dot when disconnected
+Read from .info/connected path in Firebase
+
+After fixing, confirm each path is being read correctly by logging the raw Firebase values to the browser console when they update.
