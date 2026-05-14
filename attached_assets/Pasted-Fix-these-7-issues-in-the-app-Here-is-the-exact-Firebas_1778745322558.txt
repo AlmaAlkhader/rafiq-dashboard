@@ -1,0 +1,28 @@
+Fix these 7 issues in the app. Here is the exact Firebase data structure:
+json{
+  "session": {
+    "calling": "false",
+    "current": { "letter": "", "result": "idle", "status": "idle" },
+    "results": [],
+    "score": 0,
+    "summary": { "complete": false, "score": 0, "total": 3 }
+  },
+  "settings": { "childName": "Mohammed", "language": "ar", "schedule": "07:00" },
+  "history": {}
+}
+Issue 1 — App does not reset when session is idle
+When /session/current/status is "idle" AND /session/current/letter is "" AND /session/current/result is "idle" — the app must show a "No active session" state. It must NOT show any letter or session data from a previous session. Clear all session state when these conditions are met. Add a useEffect that watches these three values and resets the UI when all three indicate idle.
+Issue 2 — AI insights do not update when results change
+The AI insights must regenerate every time /session/results changes in Firebase. Add a useEffect that watches the results array — whenever it changes call the Claude API again with the new results and update the insights card. Do not cache the insights between sessions.
+Issue 3 — Remove the "focus letters" section entirely
+Delete the focus letters component and all code related to it. Do not show recommended focus letters anywhere in the app.
+Issue 4 — Session count never increases
+The session count must be calculated by counting the number of keys in /history. Every time a new date key is added to /history the session count must increment. Add a Firebase listener on /history that counts the keys and updates the session counter. If /history is null or empty show 0.
+Issue 5 — Progress bars never update
+The progress bars for each letter must update based on /session/results array in real time. When a result comes in with correct: true for a letter — that letter's bar must fill green. When correct: false — fill red. Use a live Firebase listener on /session/results not a one-time read. Map letter keys correctly: ayn=ع, ha=ح, kha=خ, ghayn=غ, qaf=ق, sad=ص.
+Issue 6 — History never updates
+Add a live Firebase listener on /history using onValue. When a new entry appears under /history/YYYY-MM-DD add it to the history list immediately. Each history card must show: date, score out of 3, which letters were practiced and whether each was correct or wrong. If /history is empty show "No sessions yet — complete a session to see history."
+Issue 7 — Schedule change in app does not save to Firebase
+In the Settings screen when the parent changes the practice time — it must immediately write the new value to /settings/schedule in Firebase using the set() function. The write must happen on every change not just on form submit. After writing confirm with a small "Saved ✓" indicator. Use this exact Firebase path: /settings/schedule. Format must be "HH:MM".
+General fix — all Firebase listeners must be live
+Replace every get() or once() call with onValue() so all data updates in real time without requiring a page refresh. Every listener must be properly cleaned up in the useEffect return function to prevent memory leaks.

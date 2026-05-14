@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { ref, onValue } from "firebase/database";
 import { db, listen } from "@/lib/firebase";
-import type {
-  CurrentSession,
-  SessionResult,
-  SessionRecord,
-  SessionSummary,
-  Settings,
+import {
+  toArabicLetter,
+  type CurrentSession,
+  type SessionResult,
+  type SessionRecord,
+  type SessionSummary,
+  type Settings,
 } from "@/lib/types";
 
 function logRaw(path: string, value: unknown): void {
@@ -177,7 +178,8 @@ export function letterStats(
     const all: SessionResult[] = [...extra];
     data.forEach((s) => all.push(...s.results));
     all.forEach((r) => {
-      const k = String(r.letter);
+      const k = toArabicLetter(String(r.letter));
+      if (!k) return;
       if (!map[k]) map[k] = { ok: 0, total: 0 };
       map[k].total += 1;
       if (r.correct) map[k].ok += 1;

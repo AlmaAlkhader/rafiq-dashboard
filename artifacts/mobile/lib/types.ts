@@ -39,7 +39,7 @@ export type SessionResultStatus = "pending" | "correct" | "wrong" | string;
 export interface CurrentSession {
   letter?: string;
   status?: SessionStatus;
-  result?: SessionResultStatus;
+  result?: SessionResultStatus | boolean;
 }
 
 export interface SessionResult {

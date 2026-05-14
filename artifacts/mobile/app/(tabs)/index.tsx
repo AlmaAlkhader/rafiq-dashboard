@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -80,24 +80,52 @@ export default function Home() {
     () => letterStats(history, results),
     [history, results],
   );
+  const sessionCount = history.length;
+  useEffect(() => {
+    console.log("[home] session count from /history keys:", sessionCount);
+  }, [sessionCount]);
 
-  const totalSessions = history.length;
+  const childName = settings.childName ?? "your child";
+  const sessionLoaded = session !== null && typeof session === "object";
+  const rawStatus = String(session?.status ?? "");
+  const rawLetter = String(session?.letter ?? "").trim();
+  const rawResultVal = session?.result;
+  const rawResult: string =
+    rawResultVal === true
+      ? "correct"
+      : rawResultVal === false
+        ? "wrong"
+        : typeof rawResultVal === "string"
+          ? rawResultVal
+          : "";
+  // Only declare idle when /session/current is actually loaded AND all three
+  // fields explicitly indicate idle. Never reset on partial/missing data.
+  const isIdle =
+    sessionLoaded &&
+    rawStatus === "idle" &&
+    rawLetter === "" &&
+    rawResult === "idle";
+
   const avgScore = useMemo(() => {
-    if (history.length === 0) return summary?.score ?? 0;
+    if (history.length === 0) return isIdle ? 0 : (summary?.score ?? 0);
     return (
       history.reduce((s, h) => s + (h.score ?? 0), 0) / history.length
     );
-  }, [history, summary?.score]);
-
-  const childName = settings.childName ?? "your child";
-  const currentLetter = toArabicLetter(session?.letter);
-  const currentStatus = session?.status ?? "idle";
-  const currentResult = session?.result ?? "pending";
-  const liveScore = score ?? summary?.score ?? 0;
+  }, [history, summary?.score, isIdle]);
+  const currentLetter = isIdle ? "" : toArabicLetter(rawLetter);
+  const currentStatus = isIdle ? "idle" : rawStatus;
+  const currentResult = isIdle ? "idle" : rawResult;
+  const liveScore = isIdle ? 0 : (score ?? summary?.score ?? 0);
   const totalSlots = summary?.total ?? 3;
+  const liveResults = isIdle ? [] : results;
 
+  const resultsKey = useMemo(
+    () =>
+      liveResults.map((r) => `${r.letter}:${r.correct ? 1 : 0}`).join("|"),
+    [liveResults],
+  );
   const insightsQuery = useQuery({
-    queryKey: ["insights", childName, history.length, results.length],
+    queryKey: ["insights", childName, history.length, resultsKey],
     queryFn: () =>
       fetchInsights({
         childName: settings.childName,
@@ -108,12 +136,13 @@ export default function Home() {
                 {
                   date: new Date().toISOString().slice(0, 10),
                   score: liveScore,
-                  results,
+                  results: liveResults,
                 },
               ],
       }),
-    enabled: history.length > 0 || results.length > 0,
-    staleTime: 1000 * 60 * 10,
+    enabled: !isIdle && (history.length > 0 || liveResults.length > 0),
+    staleTime: 0,
+    gcTime: 0,
   });
 
   const topPad =
@@ -182,7 +211,17 @@ export default function Home() {
               />
             </View>
 
-            {currentLetter ? (
+            {isIdle ? (
+              <View style={styles.idleBox}>
+                <Feather name="moon" size={22} color="rgba(255,248,231,0.55)" />
+                <Text style={styles.idleTitle}>No active session</Text>
+                <Text style={styles.idleHint}>
+                  {settings.schedule
+                    ? `Rafiq will start the next session at ${settings.schedule}.`
+                    : "Rafiq will start the next session shortly."}
+                </Text>
+              </View>
+            ) : currentLetter ? (
               <View style={styles.currentLetterBox}>
                 <View style={styles.currentLetterCircle}>
                   <Text style={styles.currentLetterText}>{currentLetter}</Text>
@@ -211,9 +250,10 @@ export default function Home() {
               </View>
             ) : null}
 
+            {isIdle ? null : (
             <View style={styles.scoreRow}>
               {Array.from({ length: totalSlots }).map((_, i) => {
-                const r = results[i];
+                const r = liveResults[i];
                 const filled = i < liveScore;
                 return (
                   <View
@@ -241,7 +281,9 @@ export default function Home() {
                 );
               })}
             </View>
+            )}
 
+            {isIdle ? null : (
             <View style={styles.scoreLabelRow}>
               <Text style={styles.cardSub}>Live score</Text>
               <Text style={styles.scoreText}>
@@ -249,7 +291,8 @@ export default function Home() {
                 <Text style={styles.scoreOf}> / {totalSlots}</Text>
               </Text>
             </View>
-            {summary?.complete ? (
+            )}
+            {!isIdle && summary?.complete ? (
               <Text style={styles.completeTag}>
                 Session complete · {summary.score}/{summary.total}
               </Text>
@@ -296,21 +339,6 @@ export default function Home() {
                 <Text style={styles.insightText}>
                   {insightsQuery.data.summary}
                 </Text>
-                {insightsQuery.data.focusLetter ? (
-                  <View style={styles.focusRow}>
-                    <View style={styles.focusBadge}>
-                      <Text style={styles.focusLetter}>
-                        {insightsQuery.data.focusLetter}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.focusTitle}>Today's focus letter</Text>
-                      <Text style={styles.focusReason}>
-                        {insightsQuery.data.focusReason}
-                      </Text>
-                    </View>
-                  </View>
-                ) : null}
                 {insightsQuery.data.encouragement ? (
                   <Text style={styles.encourage}>
                     {insightsQuery.data.encouragement}
@@ -330,7 +358,7 @@ export default function Home() {
           <View style={styles.statsGrid}>
             <View style={styles.statTile}>
               <Feather name="layers" size={18} color="#F5C45E" />
-              <Text style={styles.statValue}>{totalSessions}</Text>
+              <Text style={styles.statValue}>{sessionCount}</Text>
               <Text style={styles.statLabel}>Sessions</Text>
             </View>
             <View style={styles.statTile}>
@@ -523,6 +551,27 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_500Medium",
     color: "rgba(255,248,231,0.55)",
     fontSize: 14,
+  },
+  idleBox: {
+    marginTop: 16,
+    padding: 18,
+    backgroundColor: "rgba(255,248,231,0.04)",
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "rgba(245,196,94,0.16)",
+    alignItems: "center",
+    gap: 8,
+  },
+  idleTitle: {
+    fontFamily: "Inter_700Bold",
+    color: "#FFF8E7",
+    fontSize: 16,
+  },
+  idleHint: {
+    fontFamily: "Inter_500Medium",
+    color: "rgba(255,248,231,0.6)",
+    fontSize: 13,
+    textAlign: "center",
   },
   completeTag: {
     fontFamily: "Inter_600SemiBold",

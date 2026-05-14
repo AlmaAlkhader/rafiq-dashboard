@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GradientBackground } from "@/components/GradientBackground";
 import { GlassCard } from "@/components/GlassCard";
 import { useHistory } from "@/hooks/useRafiqData";
-import type { SessionRecord } from "@/lib/types";
+import { toArabicLetter, type SessionRecord } from "@/lib/types";
 
 type Filter = "all" | "week" | "month";
 
@@ -48,9 +48,13 @@ function HistoryItem({
   index: number;
 }) {
   const [open, setOpen] = useState(false);
-  const letters =
-    session.letters ??
-    Array.from(new Set(session.results.map((r) => String(r.letter))));
+  const letters = Array.from(
+    new Set(
+      (session.letters ?? session.results.map((r) => String(r.letter))).map(
+        (l) => toArabicLetter(l),
+      ),
+    ),
+  ).filter(Boolean);
 
   const scoreColor =
     session.score >= 3 ? "#5BD4A0" : session.score >= 2 ? "#F5C45E" : "#FF6B6B";
@@ -97,11 +101,11 @@ function HistoryItem({
                   <View key={i} style={styles.detailRow}>
                     <View style={styles.detailLetter}>
                       <Text style={styles.detailLetterText}>
-                        {String(r.letter)}
+                        {toArabicLetter(String(r.letter))}
                       </Text>
                     </View>
                     <Text style={styles.detailText}>
-                      Attempt {i + 1}
+                      {r.correct ? "Correct" : "Wrong"} · Attempt {i + 1}
                     </Text>
                     <Feather
                       name={r.correct ? "check-circle" : "x-circle"}
@@ -198,11 +202,9 @@ export default function History() {
                 size={28}
                 color="rgba(255,248,231,0.45)"
               />
-              <Text style={styles.emptyTitle}>
-                No sessions recorded yet
-              </Text>
+              <Text style={styles.emptyTitle}>No sessions yet</Text>
               <Text style={styles.emptyText}>
-                Complete a session to see history here.
+                Complete a session to see history.
               </Text>
             </View>
           </GlassCard>

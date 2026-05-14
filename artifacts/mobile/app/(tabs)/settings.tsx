@@ -34,6 +34,8 @@ export default function SettingsScreen() {
   const [minute, setMinute] = useState(0);
   const [lang, setLang] = useState<"ar" | "en">("en");
   const [savedTick, setSavedTick] = useState(false);
+  const [scheduleTick, setScheduleTick] = useState(false);
+  const scheduleHydratedRef = React.useRef(false);
 
   useEffect(() => {
     if (settings.childName !== undefined) setName(settings.childName ?? "");
@@ -41,9 +43,33 @@ export default function SettingsScreen() {
       const [h, m] = settings.schedule.split(":").map((x) => Number(x));
       if (!isNaN(h)) setHour(h);
       if (!isNaN(m)) setMinute(m);
+      // Only enable schedule autosave AFTER the schedule field itself loads.
+      scheduleHydratedRef.current = true;
     }
     if (settings.language) setLang(settings.language);
   }, [settings.childName, settings.schedule, settings.language]);
+
+  // Auto-save schedule to /settings/schedule whenever the parent changes it.
+  useEffect(() => {
+    if (!scheduleHydratedRef.current) return;
+    const value = formatTime(hour, minute);
+    if (value === settings.schedule) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        await writeAt("settings/schedule", value);
+        console.log("[settings] /settings/schedule →", value);
+        if (cancelled) return;
+        setScheduleTick(true);
+        setTimeout(() => setScheduleTick(false), 1500);
+      } catch (e) {
+        console.error("[settings] schedule write failed", e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hour, minute, settings.schedule]);
 
   const save = async () => {
     if (Platform.OS !== "web") {
@@ -109,6 +135,12 @@ export default function SettingsScreen() {
 
             <View style={styles.timeShow}>
               <Text style={styles.timeText}>{formatTime(hour, minute)}</Text>
+              {scheduleTick ? (
+                <View style={styles.savedBadge}>
+                  <Feather name="check" size={12} color="#5BD4A0" />
+                  <Text style={styles.savedBadgeText}>Saved</Text>
+                </View>
+              ) : null}
             </View>
 
             <Text style={styles.subLabel}>Hour</Text>
@@ -321,6 +353,22 @@ const styles = StyleSheet.create({
     color: "#F5C45E",
     fontSize: 44,
     letterSpacing: 2,
+  },
+  savedBadge: {
+    marginTop: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    backgroundColor: "rgba(91,212,160,0.16)",
+  },
+  savedBadgeText: {
+    fontFamily: "Inter_700Bold",
+    color: "#5BD4A0",
+    fontSize: 11,
+    letterSpacing: 0.5,
   },
   subLabel: {
     fontFamily: "Inter_600SemiBold",
