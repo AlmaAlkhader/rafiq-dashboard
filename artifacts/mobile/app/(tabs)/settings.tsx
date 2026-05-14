@@ -273,6 +273,43 @@ export default function SettingsScreen() {
           </GlassCard>
         </Animated.View>
 
+        <Animated.View entering={FadeInUp.delay(320).duration(700)}>
+          <GlassCard>
+            <View style={styles.installHead}>
+              <View style={styles.installIcon}>
+                <Feather name="smartphone" size={18} color="#F5C45E" />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={styles.fieldLabel}>Install on your phone</Text>
+                <Text style={styles.fieldHint}>
+                  Add Rafiq to your Home Screen for one-tap access
+                </Text>
+              </View>
+            </View>
+            <View style={styles.installStep}>
+              <View style={styles.installDot}>
+                <Text style={styles.installDotText}>1</Text>
+              </View>
+              <Text style={styles.installText}>
+                <Text style={styles.installBold}>iPhone:</Text> open this page in
+                Safari, tap the Share button, then choose{" "}
+                <Text style={styles.installBold}>Add to Home Screen</Text>.
+              </Text>
+            </View>
+            <View style={styles.installStep}>
+              <View style={styles.installDot}>
+                <Text style={styles.installDotText}>2</Text>
+              </View>
+              <Text style={styles.installText}>
+                <Text style={styles.installBold}>Android:</Text> open this page
+                in Chrome, tap the menu (⋮), then{" "}
+                <Text style={styles.installBold}>Install app</Text> or{" "}
+                <Text style={styles.installBold}>Add to Home Screen</Text>.
+              </Text>
+            </View>
+          </GlassCard>
+        </Animated.View>
+
         <Pressable onPress={save} style={styles.saveBtn}>
           <Feather
             name={savedTick ? "check" : "save"}
@@ -398,6 +435,48 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_700Bold",
     fontSize: 14,
     color: "#1A0B2E",
+  },
+  installHead: { flexDirection: "row", alignItems: "center" },
+  installIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: "rgba(245,196,94,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(245,196,94,0.28)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  installStep: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    marginTop: 14,
+  },
+  installDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#F5C45E",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 1,
+  },
+  installDotText: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 12,
+    color: "#1A0B2E",
+  },
+  installText: {
+    flex: 1,
+    fontFamily: "Inter_500Medium",
+    color: "rgba(255,248,231,0.85)",
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  installBold: {
+    fontFamily: "Inter_700Bold",
+    color: "#FFF8E7",
   },
   langRow: { flexDirection: "row", gap: 10, marginTop: 12 },
   langBtn: {
