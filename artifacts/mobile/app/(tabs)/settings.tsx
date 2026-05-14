@@ -26,6 +26,31 @@ function formatTime(h: number, m: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
+type TimeChipProps = {
+  value: number;
+  active: boolean;
+  label: string;
+  onSelect: (v: number) => void;
+};
+
+const TimeChip = React.memo(function TimeChip({
+  value,
+  active,
+  label,
+  onSelect,
+}: TimeChipProps) {
+  return (
+    <Pressable
+      onPress={() => onSelect(value)}
+      style={active ? styles.pickerChipActive : styles.pickerChipIdle}
+    >
+      <Text style={active ? styles.pickerTextActive : styles.pickerTextIdle}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+});
+
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const settings = useSettings();
@@ -37,17 +62,23 @@ export default function SettingsScreen() {
   const [scheduleTick, setScheduleTick] = useState(false);
   const scheduleHydratedRef = React.useRef(false);
 
+  // Hydrate name/language whenever they arrive from Firebase.
   useEffect(() => {
     if (settings.childName !== undefined) setName(settings.childName ?? "");
-    if (settings.schedule) {
-      const [h, m] = settings.schedule.split(":").map((x) => Number(x));
-      if (!isNaN(h)) setHour(h);
-      if (!isNaN(m)) setMinute(m);
-      // Only enable schedule autosave AFTER the schedule field itself loads.
-      scheduleHydratedRef.current = true;
-    }
     if (settings.language) setLang(settings.language);
-  }, [settings.childName, settings.schedule, settings.language]);
+  }, [settings.childName, settings.language]);
+
+  // Hydrate the schedule ONCE from Firebase so subsequent echoes don't fight
+  // the user's taps. After hydration, the local state is the source of truth
+  // and the autosave effect pushes changes back up.
+  useEffect(() => {
+    if (scheduleHydratedRef.current) return;
+    if (!settings.schedule) return;
+    const [h, m] = settings.schedule.split(":").map((x) => Number(x));
+    if (!isNaN(h)) setHour(h);
+    if (!isNaN(m)) setMinute(m);
+    scheduleHydratedRef.current = true;
+  }, [settings.schedule]);
 
   // Auto-save schedule to /settings/schedule when the parent changes it.
   // Debounced so rapid taps on hour/minute chips coalesce into one write.
@@ -151,68 +182,28 @@ export default function SettingsScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.pickerRow}
             >
-              {HOURS.map((h) => {
-                const active = h === hour;
-                return (
-                  <Pressable
-                    key={h}
-                    onPress={() => setHour(h)}
-                    style={[
-                      styles.pickerChip,
-                      {
-                        backgroundColor: active
-                          ? "#F5C45E"
-                          : "rgba(255,248,231,0.06)",
-                        borderColor: active
-                          ? "#F5C45E"
-                          : "rgba(245,196,94,0.18)",
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.pickerText,
-                        { color: active ? "#1A0B2E" : "#FFF8E7" },
-                      ]}
-                    >
-                      {String(h).padStart(2, "0")}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+              {HOURS.map((h) => (
+                <TimeChip
+                  key={h}
+                  value={h}
+                  active={h === hour}
+                  label={String(h).padStart(2, "0")}
+                  onSelect={setHour}
+                />
+              ))}
             </ScrollView>
 
             <Text style={styles.subLabel}>Minute</Text>
             <View style={styles.pickerRow}>
-              {MINUTES.map((m) => {
-                const active = m === minute;
-                return (
-                  <Pressable
-                    key={m}
-                    onPress={() => setMinute(m)}
-                    style={[
-                      styles.pickerChip,
-                      {
-                        backgroundColor: active
-                          ? "#F5C45E"
-                          : "rgba(255,248,231,0.06)",
-                        borderColor: active
-                          ? "#F5C45E"
-                          : "rgba(245,196,94,0.18)",
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.pickerText,
-                        { color: active ? "#1A0B2E" : "#FFF8E7" },
-                      ]}
-                    >
-                      :{String(m).padStart(2, "0")}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+              {MINUTES.map((m) => (
+                <TimeChip
+                  key={m}
+                  value={m}
+                  active={m === minute}
+                  label={`:${String(m).padStart(2, "0")}`}
+                  onSelect={setMinute}
+                />
+              ))}
             </View>
           </GlassCard>
         </Animated.View>
@@ -382,13 +373,32 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   pickerRow: { flexDirection: "row", gap: 8, paddingRight: 8 },
-  pickerChip: {
+  pickerChipIdle: {
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 12,
     borderWidth: 1,
+    backgroundColor: "rgba(255,248,231,0.06)",
+    borderColor: "rgba(245,196,94,0.18)",
   },
-  pickerText: { fontFamily: "Inter_700Bold", fontSize: 14 },
+  pickerChipActive: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    backgroundColor: "#F5C45E",
+    borderColor: "#F5C45E",
+  },
+  pickerTextIdle: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 14,
+    color: "#FFF8E7",
+  },
+  pickerTextActive: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 14,
+    color: "#1A0B2E",
+  },
   langRow: { flexDirection: "row", gap: 10, marginTop: 12 },
   langBtn: {
     flex: 1,
